@@ -15,9 +15,9 @@ setup('prepare lab data', async ({ request, baseURL }, testInfo) => {
   console.log(`${baseURL} reports mode: ${mode}`);
 
   // VAmPI picks random book titles that must be unique, so about 3% of resets fail with a 500.
-  let reset = await vampi.send('GET', '/createdb');
+  let reset = await vampi.sendRaw('GET', '/createdb');
   for (let attempt = 2; reset.status === 500 && attempt <= MAX_ATTEMPTS; attempt += 1) {
-    reset = await vampi.send('GET', '/createdb');
+    reset = await vampi.sendRaw('GET', '/createdb');
   }
   expect(reset.status, 'the lab data must be created').toBe(200);
 

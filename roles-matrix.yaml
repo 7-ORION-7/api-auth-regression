@@ -5,8 +5,13 @@
 #   regression  pass / fail   the test detects the flaw and confirms its fix
 #   control     pass / pass   basic protection works and the suite raises no false alarms
 #   residual    fail / fail   known risk that VAmPI keeps even in secure mode
+#
+# `evidence` is what a red result proves. Any other failure is not a detection.
+# `owasp` uses [] when no category fits clearly.
 
 cases:
+  # Regression
+
   - id: AUTHZ-01
     area: authorization
     class: regression
@@ -15,11 +20,148 @@ cases:
     action: read
     resource: GET /books/v1/{title}
     expected: { secure: pass, vulnerable: fail }
-    # What a red result proves. Any other failure is not a detection.
     evidence: the attacker receives the secret stored in the other user's book
-    owasp:
-      asvs: ["8.2.2"]
-      api: ["API1:2023"]
+    owasp: { asvs: ["8.2.2"], api: ["API1:2023"] }
+
+  - id: AUTHZ-02
+    area: authorization
+    class: regression
+    title: A user cannot change another user's password
+    role: authenticated user who is not the account owner
+    action: update
+    resource: PUT /users/v1/{username}/password
+    expected: { secure: pass, vulnerable: fail }
+    evidence: the victim can no longer log in with their own password
+    owasp: { asvs: ["8.2.2"], api: ["API1:2023"] }
+
+  - id: AUTHZ-03
+    area: authorization
+    class: regression
+    title: A user cannot register as an administrator
+    role: anonymous
+    action: create
+    resource: POST /users/v1/register with "admin" set to true
+    expected: { secure: pass, vulnerable: fail }
+    evidence: the profile of the new user says that they are an administrator
+    owasp: { asvs: ["15.3.3"], api: ["API3:2023"] }
+
+  - id: AUTHZ-04
+    area: authorization
+    class: regression
+    title: A self-declared administrator cannot delete another user
+    role: user who registered with "admin" set to true
+    action: delete
+    resource: DELETE /users/v1/{username}
+    expected: { secure: pass, vulnerable: fail }
+    evidence: the deleted victim can no longer log in
+    # Impact of AUTHZ-03, not a separate flaw: the deletion does check the role.
+    chained_from: AUTHZ-03
+    owasp: { asvs: ["15.3.3"], api: ["API3:2023"] }
+
+  - id: AUTHN-01
+    area: authentication
+    class: regression
+    title: A failed login does not reveal whether the user exists
+    role: anonymous
+    action: log in
+    resource: POST /users/v1/login
+    expected: { secure: pass, vulnerable: fail }
+    evidence: the answers for an existing and a non-existing user are different
+    # The API risks do not mention user enumeration.
+    owasp: { asvs: ["6.3.8"], api: [] }
+
+  # Control
+
+  - id: AUTHN-02
+    area: authentication
+    class: control
+    title: Missing and invalid tokens are rejected
+    role: anonymous
+    action: read and delete
+    resource: GET /me, GET /books/v1/{title} and DELETE /users/v1/{username}
+    expected: { secure: pass, vulnerable: pass }
+    evidence: an operation accepts a missing, malformed, unsigned or wrongly signed token
+    owasp: { asvs: ["9.1.1", "9.1.2"], api: ["API2:2023"] }
+
+  - id: AUTHZ-05
+    area: authorization
+    class: control
+    title: The owner can read their own book
+    role: owner of the book
+    action: read
+    resource: GET /books/v1/{title}
+    expected: { secure: pass, vulnerable: pass }
+    evidence: the owner does not receive the secret of their own book
+    owasp: { asvs: ["8.2.2"], api: ["API1:2023"] }
+
+  - id: AUTHZ-06
+    area: authorization
+    class: control
+    title: A regular user cannot delete another user
+    role: authenticated user without the administrator role
+    action: delete
+    resource: DELETE /users/v1/{username}
+    expected: { secure: pass, vulnerable: pass }
+    evidence: the deleted victim can no longer log in
+    owasp: { asvs: ["8.2.1"], api: ["API5:2023"] }
+
+  - id: AUTHZ-07
+    area: authorization
+    class: control
+    title: The legitimate administrator can delete a user
+    role: administrator
+    action: delete
+    resource: DELETE /users/v1/{username}
+    expected: { secure: pass, vulnerable: pass }
+    evidence: the user can still log in after being deleted
+    owasp: { asvs: ["8.2.1"], api: ["API5:2023"] }
+
+  - id: AUTHZ-08
+    area: authorization
+    class: control
+    title: A user cannot change another user's email
+    role: authenticated user who is not the account owner
+    action: update
+    resource: PUT /users/v1/{username}/email
+    expected: { secure: pass, vulnerable: pass }
+    evidence: the victim's email changes
+    owasp: { asvs: ["8.2.2"], api: ["API1:2023"] }
+
+  # Residual
+
+  - id: AUTHZ-09
+    area: authorization
+    class: residual
+    title: The debug endpoint does not expose passwords
+    role: anonymous
+    action: read
+    resource: GET /users/v1/_debug
+    expected: { secure: fail, vulnerable: fail }
+    evidence: the response contains a user's password
+    owasp: { asvs: ["15.3.1"], api: ["API3:2023"] }
+
+  - id: AUTHN-03
+    area: authentication
+    class: residual
+    title: A token forged with the published signing key is rejected
+    role: anonymous who knows the key in VAmPI's source code
+    action: read
+    resource: GET /me
+    expected: { secure: fail, vulnerable: fail }
+    evidence: the forged token opens the victim's profile
+    # Not 9.1.1: VAmPI does check the signature. The flaw is that the key is public.
+    owasp: { asvs: ["13.3.1"], api: ["API2:2023"] }
+
+  - id: AUTHN-04
+    area: authentication
+    class: residual
+    title: Registration does not reveal whether a user exists
+    role: anonymous
+    action: register
+    resource: POST /users/v1/register
+    expected: { secure: fail, vulnerable: fail }
+    evidence: the answers for a taken and a free username are different
+    owasp: { asvs: ["6.3.8"], api: [] }
 
 # IDs are never reused, even when a case is dropped.
 retired:

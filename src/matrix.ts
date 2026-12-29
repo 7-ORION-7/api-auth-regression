@@ -15,6 +15,8 @@ export interface MatrixCase {
   resource: string;
   expected: Record<Mode, Outcome>;
   evidence: string;
+  /** Set when the case shows the impact of another one instead of a separate flaw. */
+  chained_from?: string;
   owasp: { asvs: string[]; api: string[] };
 }
 
@@ -52,6 +54,9 @@ export function parseMatrix(source: string): MatrixCase[] {
     }
     if (!Array.isArray(entry.owasp?.asvs) || !Array.isArray(entry.owasp?.api)) {
       throw fail('"owasp" must list "asvs" and "api"; use [] when there is no clear mapping');
+    }
+    if (entry.chained_from !== undefined && !cases.some(({ id }) => id === entry.chained_from && id !== entry.id)) {
+      throw fail(`"chained_from" points to an unknown case`);
     }
   }
   return cases;

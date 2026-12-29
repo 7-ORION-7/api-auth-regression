@@ -31,4 +31,5 @@ test('rejects cases that contradict themselves or reuse a retired ID', () => {
   assert.throws(() => parseMatrix(matrix({ class: 'control' })), /do not match class "control"/);
   assert.throws(() => parseMatrix(matrix({ area: 'authentication' })), /does not belong to area/);
   assert.throws(() => parseMatrix(matrix({ evidence: '' })), /"evidence" is missing/);
+  assert.throws(() => parseMatrix(matrix({ chained_from: 'AUTHZ-99' })), /unknown case/);
 });

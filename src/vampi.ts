@@ -6,9 +6,21 @@ export interface Reply {
   status: number;
   body: string;
 }
-export interface User {
+/**
+ * Whoever sends a request. The name only labels the report; the token is what VAmPI sees.
+ * With an empty token the request has no Authorization header.
+ */
+export interface Session {
   name: string;
   token: string;
+}
+export interface User extends Session {
+  email: string;
+  password: string;
+}
+interface RequestOptions {
+  as?: Session;
+  data?: object;
 }
 export interface Book {
   title: string;
@@ -16,7 +28,7 @@ export interface Book {
 }
 
 /** Lowercase letters and digits only: secure mode rejects emails with hyphens or capitals. */
-const unique = (label: string) => `${label}${randomBytes(5).toString('hex')}`;
+export const unique = (label: string) => `${label}${randomBytes(5).toString('hex')}`;
 const redactTokens = (text: string) => text.replaceAll(/eyJ[\w-]+\.[\w-]+\.[\w-]*/g, '<jwt>');
 
 export class Vampi {
@@ -29,8 +41,18 @@ export class Vampi {
     this.#origin = assertLabUrl(baseURL ?? '');
   }
 
-  /** Every request goes through here, so none can leave the lab. */
-  async send(method: string, path: string, options: { as?: User; data?: object } = {}): Promise<Reply> {
+  /**
+   * Every request goes through here, so none can leave the lab. A server error stops the
+   * test: it is neither a successful attack nor a denial, so it cannot prove anything.
+   */
+  async send(method: string, path: string, options: RequestOptions = {}): Promise<Reply> {
+    const reply = await this.sendRaw(method, path, options);
+    if (reply.status >= 500) throw new Error(`Server error: ${method} ${path} answered ${reply.status}`);
+    return reply;
+  }
+
+  /** Like `send`, but returns server errors too. */
+  async sendRaw(method: string, path: string, options: RequestOptions = {}): Promise<Reply> {
     const url = new URL(path, this.#origin);
     if (url.origin !== this.#origin) throw new Error(`Refusing to leave the lab: ${path}`);
 
@@ -38,7 +60,7 @@ export class Vampi {
       method,
       maxRedirects: 0,
       ...(options.data && { data: options.data }),
-      ...(options.as && { headers: { Authorization: `Bearer ${options.as.token}` } }),
+      ...(options.as?.token ? { headers: { Authorization: `Bearer ${options.as.token}` } } : {}),
     });
     const reply = { status: response.status(), body: await response.text() };
     this.#exchanges.push(
@@ -58,18 +80,21 @@ export class Vampi {
     return this.#exchanges.join('\n\n');
   }
 
-  /** Registers a new user and logs in. The user owns no books. */
-  async newUser(label: string): Promise<User> {
+  /** Registers a new user and logs in. The user owns no books, so deleting them is safe. */
+  async newUser(label: string, extraFields: object = {}): Promise<User> {
     const name = unique(label);
     const password = unique('pw');
-    await this.#prepare('POST', '/users/v1/register', {
-      data: { username: name, password, email: `${name}@example.com` },
-    });
-    const login = await this.#prepare('POST', '/users/v1/login', { data: { username: name, password } });
-    return { name, token: String(login.auth_token) };
+    const email = `${name}@example.com`;
+    await this.#prepare('POST', '/users/v1/register', { data: { username: name, password, email, ...extraFields } });
+    return { name, email, password, token: await this.#tokenFor(name, password) };
   }
 
-  async addBook(owner: User): Promise<Book> {
+  /** The administrator that VAmPI creates, with its published password. */
+  async seedAdmin(): Promise<Session> {
+    return { name: 'admin', token: await this.#tokenFor('admin', 'pass1') };
+  }
+
+  async addBook(owner: Session): Promise<Book> {
     const book = { title: unique('book'), secret: unique('secret') };
     await this.#prepare('POST', '/books/v1', {
       as: owner,
@@ -78,16 +103,45 @@ export class Vampi {
     return book;
   }
 
-  readBook(reader: User, book: Book): Promise<Reply> {
+  readBook(reader: Session, book: Book): Promise<Reply> {
     return this.send('GET', `/books/v1/${book.title}`, { as: reader });
   }
 
-  whoAmI(user: User): Promise<Reply> {
-    return this.send('GET', '/me', { as: user });
+  deleteUser(sender: Session, target: User): Promise<Reply> {
+    return this.send('DELETE', `/users/v1/${target.name}`, { as: sender });
   }
 
-  /** For steps that must work before an attack. VAmPI answers 200 to a failed login, so the status is not enough. */
-  async #prepare(method: string, path: string, options: { as?: User; data: object }): Promise<Record<string, unknown>> {
+  whoAmI(session: Session): Promise<Reply> {
+    return this.send('GET', '/me', { as: session });
+  }
+
+  async profile(session: Session): Promise<{ username: string; email: string; admin: boolean }> {
+    const reply = await this.whoAmI(session);
+    if (reply.status !== 200) throw new Error(`GET /me as ${session.name} answered ${reply.status}`);
+    return (JSON.parse(reply.body) as { data: { username: string; email: string; admin: boolean } }).data;
+  }
+
+  /** VAmPI answers 200 to a failed login too, so only an explicit success or failure is accepted. */
+  async logIn(username: string, password: string): Promise<Reply> {
+    const reply = await this.send('POST', '/users/v1/login', { data: { username, password } });
+    const { status } = JSON.parse(reply.body) as { status?: unknown };
+    if (status !== 'success' && status !== 'fail') throw new Error(`Unclear login answer: ${reply.status} ${reply.body}`);
+    return reply;
+  }
+
+  async canLogIn({ name, password }: User): Promise<boolean> {
+    const reply = await this.logIn(name, password);
+    return 'auth_token' in (JSON.parse(reply.body) as object);
+  }
+
+  async #tokenFor(username: string, password: string): Promise<string> {
+    const { auth_token: token } = await this.#prepare('POST', '/users/v1/login', { data: { username, password } });
+    if (typeof token !== 'string') throw new Error(`Preparation failed: no token for ${username}`);
+    return token;
+  }
+
+  /** For steps that must work before an attack. */
+  async #prepare(method: string, path: string, options: RequestOptions): Promise<Record<string, unknown>> {
     const reply = await this.send(method, path, options);
     const body = reply.status === 200 ? (JSON.parse(reply.body) as Record<string, unknown>) : {};
     if (body.status !== 'success') {

@@ -17,8 +17,10 @@ export function matrixCase(id: string): [title: string, details: TestDetails] {
         { type: 'case', description: entry.id },
         { type: 'resource', description: `${entry.action}: ${entry.resource}` },
         { type: 'a red result proves that', description: entry.evidence },
+        ...(entry.chained_from ? [{ type: 'impact of', description: entry.chained_from }] : []),
         ...entry.owasp.asvs.map((item) => ({ type: `ASVS 5.0.0 ${item}`, description: asvsUrl(item) })),
         ...entry.owasp.api.map((item) => ({ type: `OWASP ${item}`, description: apiRiskUrl(item) })),
+        ...(entry.owasp.api.length === 0 ? [{ type: 'OWASP API 2023', description: 'no category fits clearly' }] : []),
       ],
     },
   ];
