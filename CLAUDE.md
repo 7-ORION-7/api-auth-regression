@@ -7,6 +7,7 @@ Plan, decisiones y estado por fases: `PLAN.md`. Los casos se deciden en `roles-m
 - `npm run verify:fresh`: recrea el laboratorio y verifica. `npm run verify` usa el que esté en marcha.
 - `npm run test:secure` y `npm run test:vulnerable`: resultado sin interpretar. Los rojos pueden ser lo esperado; el veredicto lo da `verify`.
 - `npm run typecheck`, `npm run lint` y `npm run test:unit`: no necesitan el laboratorio.
+- `npm run lint:workflows` y `npm run scan:secrets`: necesitan Docker, no el laboratorio. `scan:secrets` solo mira lo que está en commits.
 - `npm run lab:down`: para el laboratorio.
 
 ## Trampas
@@ -19,4 +20,5 @@ Plan, decisiones y estado por fases: `PLAN.md`. Los casos se deciden en `roles-m
 - Un contenedor nuevo responde, pero no tiene tablas hasta llamar a `/createdb`. Solo lo llama `tests/lab.setup.ts`.
 - No borres usuarios que tengan libros: `GET /books/v1` pasa a dar 500 para todos.
 - El modo seguro rechaza emails con guiones, mayúsculas o dominios de más de tres letras.
+- `gitleaks` termina en 0 aunque no haya podido leer el historial. Usa siempre `npm run scan:secrets`, que lo detecta. Tras clonar en local, Docker Desktop puede provocar ese error unos segundos; repite el comando.
 - TypeScript se queda en la 6.0 hasta que `typescript-eslint` admita la 7.

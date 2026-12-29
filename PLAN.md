@@ -11,8 +11,8 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | 0. Plan | Aprobado el 2026-12-29 |
 | 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
 | 2. Un caso completo (`AUTHZ-01`) | Cerrada el 2026-12-29 |
-| 3. El resto de casos | Hecha el 2026-12-29; pendiente de visto bueno |
-| 4. CI y seguridad del repo | Pendiente |
+| 3. El resto de casos | Cerrada el 2026-12-29 |
+| 4. CI y seguridad del repo | Hecha en local el 2026-12-29; **sin ejecutar en GitHub** y pendiente de visto bueno |
 | 5. Documentación y revisión | Pendiente |
 
 Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta recibir el visto bueno.
@@ -66,6 +66,17 @@ Fuentes: [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) 
 
 El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no están automatizadas. **Límite:** `verify` comprueba que un rojo viene de la comprobación correcta, no que esa comprobación esté bien pensada.
 
+## Resultados de la fase 4
+
+- **Los workflows pasan `actionlint`** y `dependabot.yml` cumple su esquema público.
+- **Los tres jobs de `ci.yml` se ensayaron en clones limpios**, con los comandos leídos del propio workflow. Terminaron en 0.
+- **La imagen de VAmPI también se construye para amd64**, la arquitectura de los runners. Las pruebas solo se han ejecutado en arm64.
+- **`gitleaks` falla en abierto.** Si git no puede leer parte del historial, dice `no leaks found` y termina en 0. `npm run scan:secrets` rechaza esos análisis incompletos.
+
+Falta por comprobar en GitHub: la ejecución real de los workflows, CodeQL y Dependabot, que no se pueden ejecutar en local.
+
+**Límite:** Dependabot actualiza las acciones y los paquetes de npm. El commit de VAmPI y los digests de la imagen base, `gitleaks` y `actionlint` se actualizan a mano.
+
 ## Fuera de la v0.1
 
 - **Inyección SQL:** es validación de entradas, no autenticación ni autorización.
@@ -82,6 +93,8 @@ El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no e
 - **`verify` no levanta contenedores.** Si lo hiciera, ocultaría un contenedor caído. `verify:fresh` recrea el laboratorio y después verifica: es el comando único del README.
 - **`verify` tiene sus propias pruebas**, con resultados falsos: error de setup, caso ausente, tiempo agotado e ID que solo aparece en el fragmento de código.
 - **Los tests no saben en qué modo están.** El setup anota el modo que declara el destino y `verify` lo compara con el pedido. El lint prohíbe en los casos `skip`, `fail`, `only` y leer el destino.
+- **Acciones fijadas por SHA completo**, tomado de su repositorio oficial. Sin acciones de terceros: `gitleaks` y `actionlint` se ejecutan con su imagen oficial fijada por digest, sin red y con el repo en solo lectura.
+- **Runner `ubuntu-26.04`**, porque trae casi el mismo Compose que el entorno local (5.1.3 y 5.1.2). `actionlint` 1.7.12 aún no conoce esa etiqueta oficial y se declara en `.github/actionlint.yaml`.
 - **Un solo worker.** Los dos setups terminan antes de que empiece ningún caso, así que un reinicio de datos nunca borra los de un test en marcha.
 
 ## Estructura
@@ -94,8 +107,9 @@ src/                    matriz, destino permitido, cliente de VAmPI, patrón de 
 tests/                  lab.setup.ts, authn.spec.ts, authz.spec.ts
 scripts/verify.ts       ejecuta ambos modos y compara con la matriz
 scripts/test-target.ts  ejecuta un modo y explica qué rojos son lo esperado
+scripts/scan-secrets.ts busca secretos en todo el historial y rechaza análisis incompletos
 docs/analysis-authz-01.md
-.github/                workflows y Dependabot
+.github/                CI, CodeQL, Dependabot y etiqueta de runner para actionlint
 ```
 
 ## Riesgos y cómo se tratan
