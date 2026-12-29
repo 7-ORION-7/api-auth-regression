@@ -5,7 +5,7 @@ Antes de escribir ningún test, cada caso de la matriz se confirmó con peticion
 **Resultado: los 14 casos se comportan como estaba previsto en los dos modos.** VAmPI es vulnerable a propósito y [su README](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) ya enumera estos tipos de fallo; no son hallazgos propios. Hay dos matices:
 
 - **`AUTHN-04`:** el README cita la enumeración de usuarios, pero no menciona el registro.
-- **`AUTHZ-10`:** el README presenta la lista pública de usuarios como una función prevista, no como un fallo. Considerarla un riesgo es criterio de este proyecto.
+- **`AUTHZ-10`:** el README presenta la lista pública de usuarios como una función prevista, no como un fallo. Por eso se retiró de la matriz después de esta comprobación.
 
 ## Tabla previsto / observado
 

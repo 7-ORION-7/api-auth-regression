@@ -9,8 +9,8 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | Fase | Estado |
 |---|---|
 | 0. Plan | Aprobado el 2026-12-29 |
-| 1. Laboratorio y comprobación | Comprobado el 2026-12-29; falta aprobar la matriz |
-| 2. Un caso completo (`AUTHZ-01`) | Pendiente |
+| 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
+| 2. Un caso completo (`AUTHZ-01`) | Hecha el 2026-12-29; pendiente de visto bueno |
 | 3. El resto de casos | Pendiente |
 | 4. CI y seguridad del repo | Pendiente |
 | 5. Documentación y revisión | Pendiente |
@@ -25,9 +25,11 @@ Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta
 | `control` | pasa | pasa | La protección básica funciona y la suite no da falsas alarmas |
 | `residual` | falla | falla | Riesgo conocido que VAmPI mantiene también en modo seguro |
 
-## Matriz inicial
+## Matriz aprobada
 
-Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. Los 14 casos se confirmaron con peticiones reales en la fase 1: ver [docs/lab-verification.md](docs/lab-verification.md). Cuando exista, la fuente de verdad será `roles-matrix.yaml`.
+Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. Todos los casos se confirmaron con peticiones reales en la fase 1: ver [docs/lab-verification.md](docs/lab-verification.md).
+
+La fuente de verdad es [roles-matrix.yaml](roles-matrix.yaml). Contiene solo los casos que ya tienen test, porque `verify` falla si falta alguno. Hoy es `AUTHZ-01`; el resto entra en la fase 3.
 
 | ID | Clase | Caso | Da rojo solo si… | ASVS 5.0.0 | API 2023 |
 |---|---|---|---|---|---|
@@ -42,14 +44,13 @@ Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368
 | `AUTHZ-07` | control | El admin legítimo puede borrar | el admin legítimo no puede borrar | 8.2.1 | API5 |
 | `AUTHZ-08` | control | Cambiar el email usando la ruta de otro | cambia el email de la víctima | 8.2.2 | API1 |
 | `AUTHZ-09` | residual | `GET /users/v1/_debug` sin permisos | la respuesta incluye la contraseña de un usuario | 15.3.1 | API3 |
-| `AUTHZ-10` | residual | `GET /users/v1` sin token | la respuesta lista usuarios y emails | 8.2.1 | API5 |
 | `AUTHN-03` | residual | Token falsificado con la clave fija del código | se acepta el token falsificado | 13.3.1 | API2 |
 | `AUTHN-04` | residual | Averiguar qué usuarios existen por el registro | el registro responde distinto si el usuario existe | 6.3.8 | sin mapear |
 
 Notas:
 
 - **`AUTHZ-04` demuestra el impacto de `AUTHZ-03`, no otro fallo.** El borrado sí comprueba el rol; lo que falla es el registro. La matriz lo marca con `chained_from: AUTHZ-03`. Son 5 casos `regression` y 4 causas.
-- **`AUTHZ-10` está pendiente de decisión.** Da contexto a `AUTHN-01`: corregir el mensaje del login sirve de poco si la lista de usuarios es pública. Pero [el README de VAmPI](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) la presenta como función prevista, así que ni la clase `residual` ni el mapeo a 8.2.1 y API5 son claros.
+- **`AUTHZ-10` está retirado** (`GET /users/v1` sin token). [El README de VAmPI](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) presenta esa lista pública como función prevista, no como fallo. El README del proyecto la citará como contexto de `AUTHN-01`: corregir el mensaje del login sirve de poco si la lista de usuarios es pública.
 - **`AUTHN-03` no se mapea a 9.1.1.** VAmPI verifica la firma, pero su clave está en el código fuente. El fallo es de gestión de secretos. Es el residual más grave: en modo seguro, un token falso de `admin` borra usuarios y uno del dueño lee su libro.
 - **6.3.8 es de nivel 3**, el más exigente de ASVS. La enumeración queda sin categoría en API 2023 porque los criterios de API2 no la mencionan.
 - Un ID no se reutiliza aunque el caso se descarte.
@@ -71,18 +72,18 @@ Fuentes: [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) 
 - **VAmPI no se copia al repo.** Compose lo construye desde su repositorio, fijado al commit.
 - **`verify` no levanta contenedores.** Si lo hiciera, ocultaría un contenedor caído. `verify:fresh` recrea el laboratorio y después verifica: es el comando único del README.
 - **`verify` tiene sus propias pruebas**, con resultados falsos: error de setup, caso ausente, tiempo agotado e ID que solo aparece en el fragmento de código.
-- **Los tests no saben en qué modo están.** El modo se comprueba en el setup y en `verify`, nunca dentro de un caso.
+- **Los tests no saben en qué modo están.** El setup anota el modo que declara el destino y `verify` lo compara con el pedido. El lint prohíbe en los casos `skip`, `fail`, `only` y leer el destino.
+- **Un solo worker.** Los dos setups terminan antes de que empiece ningún caso, así que un reinicio de datos nunca borra los de un test en marcha.
 
-## Estructura prevista
+## Estructura
 
 ```text
 compose.yaml            dos modos, solo en 127.0.0.1, con healthcheck
 roles-matrix.yaml       fuente de verdad
 playwright.config.ts
-src/                    matriz, destino permitido, cliente de VAmPI, comprobación con ID, aviso de residuales
+src/                    matriz, destino permitido, cliente de VAmPI, patrón de caso, veredicto y sus pruebas (*.test.ts)
 tests/                  lab.setup.ts, authn.spec.ts, authz.spec.ts
 scripts/verify.ts       ejecuta ambos modos y compara con la matriz
-scripts/verify.test.ts  pruebas del propio verify
 docs/analysis-authz-01.md
 .github/                workflows y Dependabot
 ```
@@ -91,7 +92,7 @@ docs/analysis-authz-01.md
 
 | Riesgo | Tratamiento |
 |---|---|
-| Un error 500 tampoco contiene el secreto y daría un falso verde | Antes de la comprobación con ID, el test confirma que el ataque se intentó y que hubo una respuesta válida o una denegación explícita |
+| Un error 500 tampoco contiene el secreto y daría un falso verde | El test confirma antes que el recurso existe y que la sesión del atacante es válida, y después exige una denegación explícita. Un test verde sin ninguna comprobación de seguridad también se rechaza |
 | El 404 de `AUTHZ-01` es igual para un libro inexistente | El dueño lee el libro antes, para probar que existe |
 | `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante. Los emails van en minúsculas, sin guiones y en `example.com` |
 | Cada operación valida el token por su cuenta, sin una capa común | `AUTHN-02` prueba varias operaciones, no una |
