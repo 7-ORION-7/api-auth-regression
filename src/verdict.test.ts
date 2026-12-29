@@ -13,6 +13,7 @@ interface Fake {
   errors?: string[];
   id?: string;
   expectedStatus?: string;
+  annotated?: boolean;
 }
 const passed: Fake = { status: 'passed' };
 const leaked: Fake = { status: 'failed', errors: [LEAK] };
@@ -20,15 +21,15 @@ const leaked: Fake = { status: 'failed', errors: [LEAK] };
 const fakeTest = (projectName: string, annotationType: string, value: string, fake: Fake) => ({
   projectName,
   expectedStatus: fake.expectedStatus ?? 'passed',
-  annotations: [{ type: annotationType, description: value }],
+  annotations: fake.annotated === false ? [] : [{ type: annotationType, description: value }],
   results: fake.status ? [{ status: fake.status, errors: (fake.errors ?? []).map((message) => ({ message })) }] : [],
 });
 
 /** Builds the part of a Playwright JSON report that the verdict reads. */
-function problemsWith(secure: Fake[], vulnerable: Fake[], targets: Partial<Record<Mode, string>> = {}): string[] {
+function problemsWith(secure: Fake[], vulnerable: Fake[], targets: Partial<Record<Mode, string>> = {}, setup = passed): string[] {
   const cases = { secure, vulnerable };
   const tests = (['secure', 'vulnerable'] as const).flatMap((mode) => [
-    fakeTest(`setup:${mode}`, 'target-mode', targets[mode] ?? mode, passed),
+    fakeTest(`setup:${mode}`, 'target-mode', targets[mode] ?? mode, setup),
     ...cases[mode].map((fake) => fakeTest(mode, 'case', fake.id ?? 'AUTHZ-01', fake)),
   ]);
   const report = { errors: [], suites: [{ specs: [], suites: [{ specs: [{ tests }] }] }] };
@@ -61,6 +62,13 @@ test('rejects a target that is not in the mode we asked for', () => {
   assert.deepEqual(problemsWith([passed], [leaked], { vulnerable: 'secure' }), [
     'vulnerable: wrong target, it reports mode "secure"',
   ]);
+});
+
+test('rejects a setup that failed or did not record the mode', () => {
+  const failed: Fake = { status: 'failed', errors: ['Error: the lab data must be created'] };
+  assert.match(problemsWith([passed], [leaked], {}, failed).join(), /secure: the setup failed: the lab data must be created/);
+  assert.match(problemsWith([passed], [leaked], {}, {}).join(), /secure: the setup did not run/);
+  assert.match(problemsWith([passed], [leaked], {}, { ...passed, annotated: false }).join(), /the target mode was not recorded/);
 });
 
 test('rejects cases that did not run, timed out or were neutralized', () => {

@@ -15,14 +15,15 @@ export default defineConfig(
     },
   },
   {
-    // A case must behave the same against both targets: it cannot know which one it is
-    // running against, and it cannot be skipped or marked as an expected failure.
+    // A case must behave the same against both targets and must not leave the lab. So it only
+    // gets the `vampi` and `security` fixtures, and it cannot be skipped or expected to fail.
     files: ['tests/**/*.spec.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { paths: [{ name: '@playwright/test', message: 'Import test, expect and matrixCase from src/case.ts.' }] },
+        { patterns: [{ regex: '^(?!\\.\\./src/(case|jwt|vampi)\\.ts$)', message: 'Cases only import from src/.' }] },
       ],
+      'no-restricted-globals': ['error', { name: 'fetch', message: 'Send every request through vampi.' }],
       'no-restricted-syntax': [
         'error',
         {
@@ -32,6 +33,22 @@ export default defineConfig(
         {
           selector: 'MemberExpression[property.name=/^(env|project)$/]',
           message: 'Cases must not know which target they run against.',
+        },
+        {
+          selector: 'CallExpression[callee.name="test"] > :function > ObjectPattern > Property:not([key.name=/^(vampi|security)$/])',
+          message: 'Cases only use the vampi and security fixtures.',
+        },
+        {
+          selector: 'CallExpression[callee.name="test"] > :function[params.length>1]',
+          message: 'Cases must not read the test info: it shows the target.',
+        },
+        {
+          selector: 'MemberExpression[object.name="test"]',
+          message: 'Cases only call test(...matrixCase(id), ...).',
+        },
+        {
+          selector: 'ExpressionStatement > CallExpression[callee.name="security"]',
+          message: 'security() checks nothing without a matcher, such as .toBe().',
         },
       ],
     },
