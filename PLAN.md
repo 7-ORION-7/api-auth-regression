@@ -1,0 +1,119 @@
+# Plan: `api-auth-regression`
+
+Suite de regresión de autenticación y autorización para APIs, con Playwright y TypeScript. Se ejecuta contra [VAmPI](https://github.com/erev0s/VAmPI), una API vulnerable a propósito, levantada en dos modos: vulnerable y seguro.
+
+La idea central: la misma prueba falla contra la versión vulnerable y pasa contra la segura. Así demuestra que detecta un fallo real.
+
+## Estado
+
+| Fase | Estado |
+|---|---|
+| 0. Plan | Aprobado el 2026-12-29 |
+| 1. Laboratorio y comprobación | Pendiente |
+| 2. Un caso completo (`AUTHZ-01`) | Pendiente |
+| 3. El resto de casos | Pendiente |
+| 4. CI y seguridad del repo | Pendiente |
+| 5. Documentación y revisión | Pendiente |
+
+Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta recibir el visto bueno.
+
+## Clases de caso
+
+| Clase | Seguro | Vulnerable | Qué demuestra |
+|---|---|---|---|
+| `regression` | pasa | falla | La prueba detecta el fallo y confirma su corrección |
+| `control` | pasa | pasa | La protección básica funciona y la suite no da falsas alarmas |
+| `residual` | falla | falla | Riesgo conocido que VAmPI mantiene también en modo seguro |
+
+## Matriz inicial
+
+Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. **Son hipótesis hasta confirmarlas en la fase 1.** Si algo no coincide, manda lo observado. Después, la fuente de verdad será `roles-matrix.yaml`.
+
+| ID | Clase | Caso | Da rojo solo si… | ASVS 5.0.0 | API 2023 |
+|---|---|---|---|---|---|
+| `AUTHZ-01` | regression | Leer el libro privado de otro usuario | el atacante recibe el secreto del libro ajeno | 8.2.2 | API1 |
+| `AUTHZ-02` | regression | Cambiar la contraseña de otro | la víctima ya no entra con su contraseña | 8.2.2 | API1 |
+| `AUTHZ-03` | regression | Registrarse con `"admin": true` | `/me` del recién registrado dice `admin: true` | 15.3.3 | API3 |
+| `AUTHZ-04` | regression | Con ese admin falso, borrar a otro usuario | la víctima borrada ya no puede entrar | 15.3.3 | API3 |
+| `AUTHN-01` | regression | Averiguar qué usuarios existen por el login | el login responde distinto si el usuario existe | 6.3.8 | sin mapear |
+| `AUTHN-02` | control | Sin token o con token inválido no se accede | se acepta un token ausente, malformado, con otra firma o `alg: none` | 9.1.1, 9.1.2 | API2 |
+| `AUTHZ-05` | control | El dueño lee su libro | el dueño no lee su libro | 8.2.2 | API1 |
+| `AUTHZ-06` | control | Un usuario normal no puede borrar a otro | un usuario normal borra a otro | 8.2.1 | API5 |
+| `AUTHZ-07` | control | El admin legítimo puede borrar | el admin legítimo no puede borrar | 8.2.1 | API5 |
+| `AUTHZ-08` | control | Cambiar el email usando la ruta de otro | cambia el email de la víctima | 8.2.2 | API1 |
+| `AUTHZ-09` | residual | `GET /users/v1/_debug` sin permisos | la respuesta incluye la contraseña de un usuario | 15.3.1 | API3 |
+| `AUTHZ-10` | residual | `GET /users/v1` sin token | la respuesta lista usuarios y emails | 8.2.1 | API5 |
+| `AUTHN-03` | residual | Token falsificado con la clave fija del código | se acepta el token falsificado | 13.3.1 | API2 |
+| `AUTHN-04` | residual | Averiguar qué usuarios existen por el registro | el registro responde distinto si el usuario existe | 6.3.8 | sin mapear |
+
+Notas:
+
+- **`AUTHZ-04` demuestra el impacto de `AUTHZ-03`, no otro fallo.** El borrado sí comprueba el rol; lo que falla es el registro. La matriz lo marca con `chained_from: AUTHZ-03`. Son 5 casos `regression` y 4 causas.
+- **`AUTHZ-10` da contexto a `AUTHN-01`.** Corregir el mensaje del login sirve de poco si la lista de usuarios es pública.
+- **`AUTHN-03` no se mapea a 9.1.1.** VAmPI verifica la firma, pero su clave está en el código fuente. El fallo es de gestión de secretos.
+- **6.3.8 es de nivel 3**, el más exigente de ASVS. La enumeración queda sin categoría en API 2023 porque los criterios de API2 no la mencionan.
+- Un ID no se reutiliza aunque el caso se descarte.
+
+Fuentes: [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) y [API Security Top 10 2023](https://github.com/OWASP/API-Security/tree/master/editions/2023/en).
+
+## Fuera de la v0.1
+
+- **Inyección SQL:** es validación de entradas, no autenticación ni autorización.
+- **ReDoS:** afecta a la disponibilidad.
+- **Límite de peticiones y fuerza bruta:** VAmPI no tiene ningún límite en ninguno de los dos modos, y probarlo bien haría la suite lenta e inestable. El README lo cita como límite conocido.
+- **Diferencias de tiempo en el login:** `AUTHN-01` compara respuestas, no tiempos.
+- **crAPI y DVGA:** previstos para la v0.2.
+
+## Decisiones técnicas
+
+- **Node 26 LTS** en local y en CI. TypeScript 6.0.3, porque `typescript-eslint` 8.79 no admite la versión 7.
+- **Dependencias, todas de desarrollo:** `@playwright/test` (pruebas), `yaml` (leer la matriz), `typescript` y `@types/node` (tipos), `eslint` y `typescript-eslint` (lint). El JWT falsificado se firma con `node:crypto`.
+- **VAmPI no se copia al repo.** Compose lo construye desde su repositorio, fijado al commit.
+- **`verify` no levanta contenedores.** Si lo hiciera, ocultaría un contenedor caído. `verify:fresh` recrea el laboratorio y después verifica: es el comando único del README.
+- **`verify` tiene sus propias pruebas**, con resultados falsos: error de setup, caso ausente, tiempo agotado e ID que solo aparece en el fragmento de código.
+- **Los tests no saben en qué modo están.** El modo se comprueba en el setup y en `verify`, nunca dentro de un caso.
+
+## Estructura prevista
+
+```text
+compose.yaml            dos modos, solo en 127.0.0.1, con healthcheck
+roles-matrix.yaml       fuente de verdad
+playwright.config.ts
+src/                    matriz, destino permitido, cliente de VAmPI, comprobación con ID, aviso de residuales
+tests/                  lab.setup.ts, authn.spec.ts, authz.spec.ts
+scripts/verify.ts       ejecuta ambos modos y compara con la matriz
+scripts/verify.test.ts  pruebas del propio verify
+docs/analysis-authz-01.md
+.github/                workflows y Dependabot
+```
+
+## Riesgos y cómo se tratan
+
+| Riesgo | Tratamiento |
+|---|---|
+| Un error 500 tampoco contiene el secreto y daría un falso verde | Antes de la comprobación con ID, el test confirma que el ataque se intentó y que hubo una respuesta válida o una denegación explícita |
+| El 404 de `AUTHZ-01` es igual para un libro inexistente | El dueño lee el libro antes, para probar que existe |
+| `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante |
+| El fragmento de código de un error muestra un `[ID]` cercano | `verify` mira solo el inicio del mensaje de error |
+| Un informe antiguo pasa por nuevo | `verify` borra los informes antes de empezar y exige un resultado por caso, sin reintentos |
+| `/createdb` falla cerca del 3 % de las veces por títulos repetidos | Se reintenta y se valida, una sola vez, en el setup |
+| Borrar un usuario con libros deja libros huérfanos y rompería `GET /books/v1` | Las víctimas de borrado no tienen libros |
+| El estado es compartido entre tests | Cada test crea sus propios usuarios y libros con nombres únicos |
+| El commit fijado no fija la imagen base ni todas las dependencias de Python | Se intentará fijar la imagen base por digest desde Compose; el resto se documenta como límite |
+| VAmPI arranca con el depurador de Flask activo | Se publica solo en `127.0.0.1` |
+| Una redirección saca una petición del laboratorio | El cliente no sigue redirecciones y solo acepta `127.0.0.1` en los puertos 5001 y 5002 |
+
+## Criterios de cierre por fase
+
+1. **Laboratorio:** tabla «previsto / observado» con la petición y la respuesta de cada caso en ambos modos, y matriz aprobada.
+2. **`AUTHZ-01`:** pasa en seguro, falla en vulnerable por `[AUTHZ-01]` y `verify` termina en 0. Además, `verify` termina en error si (a) los dos destinos apuntan al modo seguro o (b) un contenedor está parado. En (a) deben verse dos errores: destino equivocado y caso en verde donde debía fallar.
+3. **Todos los casos:** `verify` termina en 0 cinco veces seguidas, cada una con contenedores nuevos.
+4. **CI:** los workflows pasan un validador y los mismos comandos funcionan en local. El CI no se da por verde hasta verlo ejecutado en GitHub.
+5. **Documentación:** en un clon limpio y siguiendo solo el README, `verify` termina en 0.
+
+## Reglas
+
+- Solo se ataca lo que corre en `127.0.0.1` y levanta este proyecto.
+- Ninguna prueba se debilita, se salta ni se borra para que salga verde.
+- Las cifras y resultados publicados proceden de ejecuciones reales.
+- Nada se publica ni se sube sin petición expresa.

@@ -1,0 +1,6 @@
+# macOS
+.DS_Store
+
+# Local working files, never published
+PROMPT.md
+.claude/settings.local.json
