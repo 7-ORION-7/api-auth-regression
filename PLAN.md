@@ -9,7 +9,7 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | Fase | Estado |
 |---|---|
 | 0. Plan | Aprobado el 2026-12-29 |
-| 1. Laboratorio y comprobación | Pendiente |
+| 1. Laboratorio y comprobación | Comprobado el 2026-12-29; falta aprobar la matriz |
 | 2. Un caso completo (`AUTHZ-01`) | Pendiente |
 | 3. El resto de casos | Pendiente |
 | 4. CI y seguridad del repo | Pendiente |
@@ -27,7 +27,7 @@ Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta
 
 ## Matriz inicial
 
-Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. **Son hipótesis hasta confirmarlas en la fase 1.** Si algo no coincide, manda lo observado. Después, la fuente de verdad será `roles-matrix.yaml`.
+Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. Los 14 casos se confirmaron con peticiones reales en la fase 1: ver [docs/lab-verification.md](docs/lab-verification.md). Cuando exista, la fuente de verdad será `roles-matrix.yaml`.
 
 | ID | Clase | Caso | Da rojo solo si… | ASVS 5.0.0 | API 2023 |
 |---|---|---|---|---|---|
@@ -49,8 +49,8 @@ Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368
 Notas:
 
 - **`AUTHZ-04` demuestra el impacto de `AUTHZ-03`, no otro fallo.** El borrado sí comprueba el rol; lo que falla es el registro. La matriz lo marca con `chained_from: AUTHZ-03`. Son 5 casos `regression` y 4 causas.
-- **`AUTHZ-10` da contexto a `AUTHN-01`.** Corregir el mensaje del login sirve de poco si la lista de usuarios es pública.
-- **`AUTHN-03` no se mapea a 9.1.1.** VAmPI verifica la firma, pero su clave está en el código fuente. El fallo es de gestión de secretos.
+- **`AUTHZ-10` está pendiente de decisión.** Da contexto a `AUTHN-01`: corregir el mensaje del login sirve de poco si la lista de usuarios es pública. Pero [el README de VAmPI](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) la presenta como función prevista, así que ni la clase `residual` ni el mapeo a 8.2.1 y API5 son claros.
+- **`AUTHN-03` no se mapea a 9.1.1.** VAmPI verifica la firma, pero su clave está en el código fuente. El fallo es de gestión de secretos. Es el residual más grave: en modo seguro, un token falso de `admin` borra usuarios y uno del dueño lee su libro.
 - **6.3.8 es de nivel 3**, el más exigente de ASVS. La enumeración queda sin categoría en API 2023 porque los criterios de API2 no la mencionan.
 - Un ID no se reutiliza aunque el caso se descarte.
 
@@ -93,13 +93,15 @@ docs/analysis-authz-01.md
 |---|---|
 | Un error 500 tampoco contiene el secreto y daría un falso verde | Antes de la comprobación con ID, el test confirma que el ataque se intentó y que hubo una respuesta válida o una denegación explícita |
 | El 404 de `AUTHZ-01` es igual para un libro inexistente | El dueño lee el libro antes, para probar que existe |
-| `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante |
+| `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante. Los emails van en minúsculas, sin guiones y en `example.com` |
+| Cada operación valida el token por su cuenta, sin una capa común | `AUTHN-02` prueba varias operaciones, no una |
 | El fragmento de código de un error muestra un `[ID]` cercano | `verify` mira solo el inicio del mensaje de error |
 | Un informe antiguo pasa por nuevo | `verify` borra los informes antes de empezar y exige un resultado por caso, sin reintentos |
-| `/createdb` falla cerca del 3 % de las veces por títulos repetidos | Se reintenta y se valida, una sola vez, en el setup |
-| Borrar un usuario con libros deja libros huérfanos y rompería `GET /books/v1` | Las víctimas de borrado no tienen libros |
+| `/createdb` falla por títulos repetidos (23 de 600 llamadas en la fase 1) | Se reintenta y se valida, una sola vez, en el setup |
+| Borrar un usuario con libros deja libros huérfanos y `GET /books/v1` pasa a dar 500 para todos | Las víctimas de borrado no tienen libros |
 | El estado es compartido entre tests | Cada test crea sus propios usuarios y libros con nombres únicos |
-| El commit fijado no fija la imagen base ni todas las dependencias de Python | Se intentará fijar la imagen base por digest desde Compose; el resto se documenta como límite |
+| Un contenedor nuevo responde, pero no tiene tablas | El setup llama siempre a `/createdb`; el healthcheck no basta |
+| El commit fijado no fija la imagen base ni todas las dependencias de Python | Compose fija la imagen base por digest; las dependencias sin versión exacta se documentan como límite |
 | VAmPI arranca con el depurador de Flask activo | Se publica solo en `127.0.0.1` |
 | Una redirección saca una petición del laboratorio | El cliente no sigue redirecciones y solo acepta `127.0.0.1` en los puertos 5001 y 5002 |
 
