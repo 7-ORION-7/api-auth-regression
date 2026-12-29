@@ -1,0 +1,4 @@
+# actionlint 1.7.12 does not know this label yet. It is an official GitHub-hosted runner:
+# https://github.com/actions/runner-images#available-images
+self-hosted-runner:
+  labels: [ubuntu-26.04]
