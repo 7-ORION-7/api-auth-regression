@@ -1,0 +1,38 @@
+# VAmPI is vulnerable on purpose and runs with the Flask debugger enabled:
+# publish it on 127.0.0.1 only, never on 0.0.0.0.
+name: api-auth-regression
+
+x-vampi: &vampi
+  image: api-auth-regression/vampi:9d79f9d
+  init: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request as r; r.urlopen('http://127.0.0.1:5000/', timeout=2)"]
+    interval: 5s
+    timeout: 4s
+    retries: 12
+    start_period: 20s
+    start_interval: 1s
+
+services:
+  # Both modes run the same image, so the only variable is `vulnerable`.
+  vampi-secure:
+    <<: *vampi
+    build:
+      context: https://github.com/erev0s/VAmPI.git#9d79f9dc3cdab2ed27028d52586bf2368cff3aa6
+      additional_contexts:
+        # Pins the mutable tag used by VAmPI's Dockerfile without copying it here.
+        - python:3.11-alpine=docker-image://python:3.11-alpine@sha256:66efe2080936ef8bc36355278e0df15159d1287a020af34176d0079e9b8d4586
+    environment:
+      vulnerable: "0"
+      tokentimetolive: "3600"
+    ports: ["127.0.0.1:5001:5000"]
+
+  vampi-vulnerable:
+    <<: *vampi
+    pull_policy: never # built by vampi-secure, never fetched from a registry
+    environment:
+      vulnerable: "1"
+      tokentimetolive: "3600"
+    ports: ["127.0.0.1:5002:5000"]
