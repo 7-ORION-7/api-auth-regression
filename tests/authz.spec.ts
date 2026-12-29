@@ -25,15 +25,20 @@ test(...matrixCase('AUTHZ-02'), async ({ vampi, security }) => {
   const victim = await vampi.newUser('victim');
   const attacker = await vampi.newUser('attacker');
 
+  const newPassword = unique('hijacked');
   const attack = await vampi.send('PUT', `/users/v1/${victim.name}/password`, {
     as: attacker,
-    data: { password: unique('hijacked') },
+    data: { password: newPassword },
   });
 
   // VAmPI answers 204 whether it changes the victim's password or, once fixed, the
   // attacker's own. The status shows that the attack was processed, not whom it hit.
   expect([204, ...DENIED], 'the API must process or deny the request').toContain(attack.status);
-  security(await vampi.canLogIn(victim), 'the victim must still log in with their own password').toBe(true);
+  const keepsAccess = await vampi.canLogIn(victim);
+  const takenOver = await vampi.canLogIn({ ...victim, password: newPassword });
+  // If neither works, the account is gone or broken, which is not the flaw of this case.
+  expect(takenOver, 'exactly one of the two passwords must open the account').toBe(!keepsAccess);
+  security(keepsAccess, 'the victim must still log in with their own password').toBe(true);
 });
 
 test(...matrixCase('AUTHZ-03'), async ({ vampi, security }) => {

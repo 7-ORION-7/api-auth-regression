@@ -121,11 +121,15 @@ export class Vampi {
     return (JSON.parse(reply.body) as { data: { username: string; email: string; admin: boolean } }).data;
   }
 
-  /** VAmPI answers 200 to a failed login too, so only an explicit success or failure is accepted. */
+  /**
+   * VAmPI answers 200 to a failed login, and also when its own login code crashes ("An error
+   * occurred!"). A crash says nothing about the user, so it stops the test like a 5xx does.
+   */
   async logIn(username: string, password: string): Promise<Reply> {
     const reply = await this.send('POST', '/users/v1/login', { data: { username, password } });
-    const { status } = JSON.parse(reply.body) as { status?: unknown };
-    if (status !== 'success' && status !== 'fail') throw new Error(`Unclear login answer: ${reply.status} ${reply.body}`);
+    const { status, message } = JSON.parse(reply.body) as { status?: unknown; message?: unknown };
+    const isAnswer = status === 'success' || (status === 'fail' && message !== 'An error occurred!');
+    if (!isAnswer || reply.status === 400) throw new Error(`Unclear login answer: ${reply.status} ${reply.body}`);
     return reply;
   }
 

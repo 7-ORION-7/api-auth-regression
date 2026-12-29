@@ -14,6 +14,9 @@ setup('prepare lab data', async ({ request, baseURL }, testInfo) => {
   testInfo.annotations.push({ type: TARGET_MODE_ANNOTATION, description: mode });
   console.log(`${baseURL} reports mode: ${mode}`);
 
+  // Whatever answers on this port, only a service that identifies itself as VAmPI gets more requests.
+  expect(mode, 'the target must be VAmPI').not.toBe('unknown');
+
   // VAmPI picks random book titles that must be unique, so about 3% of resets fail with a 500.
   let reset = await vampi.sendRaw('GET', '/createdb');
   for (let attempt = 2; reset.status === 500 && attempt <= MAX_ATTEMPTS; attempt += 1) {
