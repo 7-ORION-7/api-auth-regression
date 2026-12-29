@@ -4,3 +4,7 @@
 # Local working files, never published
 PROMPT.md
 .claude/settings.local.json
+
+# Generated
+node_modules/
+reports/

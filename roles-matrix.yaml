@@ -1,0 +1,27 @@
+# Source of truth for the suite. Every case here needs exactly one test, and every
+# test needs a case here: `npm run verify` fails otherwise.
+#
+# Classes and the results they require (secure / vulnerable):
+#   regression  pass / fail   the test detects the flaw and confirms its fix
+#   control     pass / pass   basic protection works and the suite raises no false alarms
+#   residual    fail / fail   known risk that VAmPI keeps even in secure mode
+
+cases:
+  - id: AUTHZ-01
+    area: authorization
+    class: regression
+    title: A user cannot read another user's private book
+    role: authenticated user who does not own the book
+    action: read
+    resource: GET /books/v1/{title}
+    expected: { secure: pass, vulnerable: fail }
+    # What a red result proves. Any other failure is not a detection.
+    evidence: the attacker receives the secret stored in the other user's book
+    owasp:
+      asvs: ["8.2.2"]
+      api: ["API1:2023"]
+
+# IDs are never reused, even when a case is dropped.
+retired:
+  - id: AUTHZ-10
+    reason: VAmPI documents the public user list (GET /users/v1) as intended behavior

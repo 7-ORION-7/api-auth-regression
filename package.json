@@ -1,0 +1,30 @@
+{
+  "name": "api-auth-regression",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Authentication and authorization regression suite for APIs, verified against a vulnerable and a secure target",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "lab:up": "docker compose up -d --build --wait",
+    "lab:down": "docker compose down",
+    "test:secure": "REPORT_DIR=reports/secure playwright test --project=secure",
+    "test:vulnerable": "REPORT_DIR=reports/vulnerable playwright test --project=vulnerable",
+    "test:unit": "node --test \"src/**/*.test.ts\"",
+    "verify": "node scripts/verify.ts",
+    "verify:fresh": "npm run lab:down && npm run lab:up && npm run verify",
+    "typecheck": "tsc",
+    "lint": "eslint ."
+  },
+  "devDependencies": {
+    "@playwright/test": "1.66.1",
+    "@types/node": "26.6.12",
+    "eslint": "10.17.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0",
+    "yaml": "2.9.1"
+  }
+}
