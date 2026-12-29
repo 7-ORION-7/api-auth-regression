@@ -11,8 +11,8 @@
   "scripts": {
     "lab:up": "docker compose up -d --build --wait",
     "lab:down": "docker compose down",
-    "test:secure": "REPORT_DIR=reports/secure playwright test --project=secure",
-    "test:vulnerable": "REPORT_DIR=reports/vulnerable playwright test --project=vulnerable",
+    "test:secure": "node scripts/test-target.ts secure",
+    "test:vulnerable": "node scripts/test-target.ts vulnerable",
     "test:unit": "node --test \"src/**/*.test.ts\"",
     "verify": "node scripts/verify.ts",
     "verify:fresh": "npm run lab:down && npm run lab:up && npm run verify",

@@ -1,13 +1,19 @@
 import { stripVTControlCharacters } from 'node:util';
 import type { JSONReport, JSONReportSuite } from '@playwright/test/reporter';
-import type { MatrixCase } from './matrix.ts';
+import type { MatrixCase, Outcome } from './matrix.ts';
 import { type Mode, modes, TARGET_MODE_ANNOTATION } from './target.ts';
 
 type ReportedTest = JSONReportSuite['specs'][number]['tests'][number];
 
+export interface CaseResult {
+  case: MatrixCase;
+  mode: Mode;
+  /** "invalid" means that the result proves nothing: see the problems. */
+  actual: Outcome | 'invalid';
+}
+
 export interface Verdict {
-  /** One line per case and target, for the console. */
-  lines: string[];
+  results: CaseResult[];
   /** Anything that stops the run from being a valid proof. Empty means the suite behaves as declared. */
   problems: string[];
 }
@@ -27,7 +33,7 @@ function collectTests(suites: JSONReportSuite[]): ReportedTest[] {
  * when every error is the security check of that same case: a stopped container, a
  * broken precondition or a timeout are also red, but they detect nothing.
  */
-function outcomeOf(test: ReportedTest, id: string): 'pass' | 'fail' {
+function outcomeOf(test: ReportedTest, id: string): Outcome {
   if (test.expectedStatus !== 'passed') throw new Error('is skipped or marked as an expected failure');
   const [result, ...retries] = test.results;
   if (result === undefined) throw new Error('did not run');
@@ -54,18 +60,19 @@ function checkSetup(tests: ReportedTest[], mode: Mode): string[] {
   return problems;
 }
 
-export function judge(matrix: MatrixCase[], report: JSONReport): Verdict {
+export function judge(matrix: MatrixCase[], report: JSONReport, targets: readonly Mode[] = modes): Verdict {
   const tests = collectTests(report.suites);
-  const lines: string[] = [];
+  const results: CaseResult[] = [];
   const problems = report.errors.map(({ message }) => `Playwright: ${firstLine(message)}`);
 
-  for (const mode of modes) {
+  for (const mode of targets) {
     problems.push(...checkSetup(tests, mode));
     const reported = tests.filter(({ projectName }) => projectName === mode);
 
-    for (const { id, class: caseClass, expected } of matrix) {
+    for (const entry of matrix) {
+      const { id, expected } = entry;
       const [test, ...duplicates] = reported.filter((item) => annotation(item, 'case') === id);
-      let actual = 'invalid';
+      let actual: CaseResult['actual'] = 'invalid';
       try {
         if (test === undefined) throw new Error('has no test');
         if (duplicates.length > 0) throw new Error('has more than one test');
@@ -74,8 +81,7 @@ export function judge(matrix: MatrixCase[], report: JSONReport): Verdict {
       } catch (error) {
         problems.push(`${mode}: ${id} ${(error as Error).message}`);
       }
-      const mark = actual === expected[mode] ? 'ok ' : 'BAD';
-      lines.push(`${mark} ${id}  ${caseClass.padEnd(10)}  ${mode.padEnd(10)}  expected ${expected[mode]}, got ${actual}`);
+      results.push({ case: entry, mode, actual });
     }
 
     const known = new Set(matrix.map(({ id }) => id));
@@ -84,5 +90,5 @@ export function judge(matrix: MatrixCase[], report: JSONReport): Verdict {
       if (id === undefined || !known.has(id)) problems.push(`${mode}: a test is not in the matrix (${id ?? 'no case ID'})`);
     }
   }
-  return { lines, problems };
+  return { results, problems };
 }
