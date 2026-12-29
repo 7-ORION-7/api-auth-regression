@@ -12,8 +12,8 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
 | 2. Un caso completo (`AUTHZ-01`) | Cerrada el 2026-12-29 |
 | 3. El resto de casos | Cerrada el 2026-12-29 |
-| 4. CI y seguridad del repo | Hecha en local el 2026-12-29; **sin ejecutar en GitHub** y pendiente de visto bueno |
-| 5. Documentación y revisión | Pendiente |
+| 4. CI y seguridad del repo | Cerrada en local el 2026-12-29; **sin ejecutar en GitHub** |
+| 5. Documentación y revisión | Hecha el 2026-12-29; pendiente de visto bueno |
 
 Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta recibir el visto bueno.
 
@@ -34,7 +34,7 @@ La fuente de verdad es [roles-matrix.yaml](roles-matrix.yaml). `verify` falla si
 | ID | Clase | Caso | Da rojo solo si… | ASVS 5.0.0 | API 2023 |
 |---|---|---|---|---|---|
 | `AUTHZ-01` | regression | Leer el libro privado de otro usuario | el atacante recibe el secreto del libro ajeno | 8.2.2 | API1 |
-| `AUTHZ-02` | regression | Cambiar la contraseña de otro | la víctima ya no entra con su contraseña | 8.2.2 | API1 |
+| `AUTHZ-02` | regression | Cambiar la contraseña de otro | la víctima ya no entra con su contraseña y la del atacante sí abre su cuenta | 8.2.2 | API1 |
 | `AUTHZ-03` | regression | Registrarse con `"admin": true` | `/me` del recién registrado dice `admin: true` | 15.3.3 | API3 |
 | `AUTHZ-04` | regression | Con ese admin falso, borrar a otro usuario | la víctima borrada ya no puede entrar | 15.3.3 | API3 |
 | `AUTHN-01` | regression | Averiguar qué usuarios existen por el login | el login responde distinto si el usuario existe | 6.3.8 | sin mapear |
@@ -50,7 +50,7 @@ La fuente de verdad es [roles-matrix.yaml](roles-matrix.yaml). `verify` falla si
 Notas:
 
 - **`AUTHZ-04` demuestra el impacto de `AUTHZ-03`, no otro fallo.** El borrado sí comprueba el rol; lo que falla es el registro. La matriz lo marca con `chained_from: AUTHZ-03`. Son 5 casos `regression` y 4 causas.
-- **`AUTHZ-10` está retirado** (`GET /users/v1` sin token). [El README de VAmPI](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) presenta esa lista pública como función prevista, no como fallo. El README del proyecto la citará como contexto de `AUTHN-01`: corregir el mensaje del login sirve de poco si la lista de usuarios es pública.
+- **`AUTHZ-10` está retirado** (`GET /users/v1` sin token). [El README de VAmPI](https://github.com/erev0s/VAmPI/blob/9d79f9dc3cdab2ed27028d52586bf2368cff3aa6/README.md) presenta esa lista pública como función prevista, no como fallo. El README del proyecto la cita como contexto de `AUTHN-01`: corregir el mensaje del login sirve de poco si la lista de usuarios es pública.
 - **`AUTHN-03` no se mapea a 9.1.1.** VAmPI verifica la firma, pero su clave está en el código fuente. El fallo es de gestión de secretos. Es el residual más grave: en modo seguro, un token falso de `admin` borra usuarios y uno del dueño lee su libro.
 - **6.3.8 es de nivel 3**, el más exigente de ASVS. La enumeración queda sin categoría en API 2023 porque los criterios de API2 no la mencionan.
 - Un ID no se reutiliza aunque el caso se descarte.
@@ -71,11 +71,27 @@ El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no e
 - **Los workflows pasan `actionlint`** y `dependabot.yml` cumple su esquema público.
 - **Los tres jobs de `ci.yml` se ensayaron en clones limpios**, con los comandos leídos del propio workflow. Terminaron en 0.
 - **La imagen de VAmPI también se construye para amd64**, la arquitectura de los runners. Las pruebas solo se han ejecutado en arm64.
-- **`gitleaks` falla en abierto.** Si git no puede leer parte del historial, dice `no leaks found` y termina en 0. `npm run scan:secrets` rechaza esos análisis incompletos.
+- **`gitleaks` falla en abierto.** Si git no puede leer parte del historial, dice `no leaks found` y termina en 0. `npm run scan:secrets` rechaza esos análisis incompletos y los clones sin historial completo, y mira también lo que añade un commit de merge.
 
-Falta por comprobar en GitHub: la ejecución real de los workflows, CodeQL y Dependabot, que no se pueden ejecutar en local.
+Falta por comprobar en GitHub: la ejecución real de los workflows, CodeQL y Dependabot, que no se pueden ejecutar en local. Al publicar hay que activar además el aviso privado de vulnerabilidades, que es el canal que indica `SECURITY.md`.
 
 **Límite:** Dependabot actualiza las acciones y los paquetes de npm. El commit de VAmPI y los digests de la imagen base, `gitleaks` y `actionlint` se actualizan a mano.
+
+## Resultados de la fase 5
+
+- **En un clon limpio, los comandos del README terminan en 0**, también sin la imagen de VAmPI ya construida.
+- **La revisión independiente encontró 8 problemas.** La hizo un subagente que no había visto el desarrollo. Los 7 corregidos se probaron con el mismo ataque sobre el código anterior y el nuevo.
+
+| # | Problema | Antes | Ahora |
+|---|---|---|---|
+| 1 | VAmPI responde 200 cuando falla su login, y `AUTHZ-02` y `AUTHZ-04` lo contaban como detección | `VERIFIED` | `NOT VERIFIED`. Afectaba también al login de `AUTHN-01` |
+| 2 | `scan:secrets` daba por buenos un clon superficial y un secreto añadido en un merge | código 0 | código 1 en los dos |
+| 3 | `security()` sin matcher contaba como comprobación | lint lo aceptaba | lint lo rechaza |
+| 4 | Un caso podía leer su destino o usar otro cliente HTTP | lint lo aceptaba | lint lo rechaza |
+| 5 | Este plan decía que las pruebas de `verify` cubrían un setup fallido, y no era así | sin prueba | con prueba |
+| 6 | El setup enviaba `/createdb` a un servicio sin identificar | 3 peticiones | 1, la que lo identifica |
+| 7 | Con el reloj del equipo adelantado 5 s, `AUTHN-03` habría dado un verde falso | token rechazado por la fecha | token aceptado |
+| 8 | El canal de `SECURITY.md` no existe hasta activarlo en GitHub | sin anotar | pendiente al publicar |
 
 ## Fuera de la v0.1
 
@@ -92,7 +108,7 @@ Falta por comprobar en GitHub: la ejecución real de los workflows, CodeQL y Dep
 - **VAmPI no se copia al repo.** Compose lo construye desde su repositorio, fijado al commit.
 - **`verify` no levanta contenedores.** Si lo hiciera, ocultaría un contenedor caído. `verify:fresh` recrea el laboratorio y después verifica: es el comando único del README.
 - **`verify` tiene sus propias pruebas**, con resultados falsos: error de setup, caso ausente, tiempo agotado e ID que solo aparece en el fragmento de código.
-- **Los tests no saben en qué modo están.** El setup anota el modo que declara el destino y `verify` lo compara con el pedido. El lint prohíbe en los casos `skip`, `fail`, `only` y leer el destino.
+- **Los tests no saben en qué modo están.** El setup anota el modo que declara el destino y `verify` lo compara con el pedido. El lint solo deja a los casos usar `vampi` y `security` e importar de `src/`, y prohíbe `skip`, `fail` y `only`. **No es una barrera total:** `GET /` de VAmPI también dice el modo, así que revisar los casos sigue haciendo falta.
 - **Acciones fijadas por SHA completo**, tomado de su repositorio oficial. Sin acciones de terceros: `gitleaks` y `actionlint` se ejecutan con su imagen oficial fijada por digest, sin red y con el repo en solo lectura.
 - **Runner `ubuntu-26.04`**, porque trae casi el mismo Compose que el entorno local (5.1.3 y 5.1.2). `actionlint` 1.7.12 aún no conoce esa etiqueta oficial y se declara en `.github/actionlint.yaml`.
 - **Un solo worker.** Los dos setups terminan antes de que empiece ningún caso, así que un reinicio de datos nunca borra los de un test en marcha.
@@ -116,7 +132,7 @@ docs/analysis-authz-01.md
 
 | Riesgo | Tratamiento |
 |---|---|
-| Un error 500 tampoco contiene el secreto y daría un falso verde | El cliente corta el test con un error sin ID ante cualquier 5xx. El test confirma antes que el recurso existe y que la sesión del atacante es válida, y después exige una denegación explícita. Un test verde sin ninguna comprobación de seguridad también se rechaza |
+| Un error 500 tampoco contiene el secreto y daría un falso verde | El cliente corta el test con un error sin ID ante cualquier 5xx y ante el 200 con el que VAmPI oculta un fallo del login. El test confirma antes que el recurso existe y que la sesión del atacante es válida, y después exige una denegación explícita. Un test verde sin ninguna comprobación de seguridad también se rechaza, y el lint exige que cada una tenga su matcher |
 | El 404 de `AUTHZ-01` es igual para un libro inexistente | El dueño lee el libro antes, para probar que existe |
 | `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante. Los emails van en minúsculas, sin guiones y en `example.com` |
 | Cada operación valida el token por su cuenta, sin una capa común | `AUTHN-02` prueba varias operaciones, no una |
