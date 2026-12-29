@@ -1,0 +1,10 @@
+[extend]
+useDefault = true
+
+# Throwaway passwords of the users created while checking the lab. They only ever existed
+# in containers that were deleted. Any other secret in that file is still reported.
+[[allowlists]]
+description = "Synthetic passwords in the lab evidence"
+condition = "AND"
+paths = ['''^docs/lab-verification\.md$''']
+regexes = ['''^pw[a-z]+(064d56|3327bc)$''']

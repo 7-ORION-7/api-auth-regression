@@ -17,7 +17,9 @@
     "verify": "node scripts/verify.ts",
     "verify:fresh": "npm run lab:down && npm run lab:up && npm run verify",
     "typecheck": "tsc",
-    "lint": "eslint ."
+    "lint": "eslint .",
+    "lint:workflows": "docker run --rm --network none -v \"$PWD:/repo:ro\" -w /repo rhysd/actionlint:1.7.12@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667 -color",
+    "scan:secrets": "node scripts/scan-secrets.ts"
   },
   "devDependencies": {
     "@playwright/test": "1.66.1",
