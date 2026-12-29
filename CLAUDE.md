@@ -13,6 +13,8 @@ Plan, decisiones y estado por fases: `PLAN.md`. Los casos se deciden en `roles-m
 
 - El modo «seguro» de VAmPI no es seguro: la clave de los tokens (`random`) es pública también ahí.
 - El código HTTP no basta. El login fallido responde 200, un usuario sin permiso recibe 401 y el cambio de contraseña responde 204 en los dos modos. Comprueba el efecto.
+- `vampi.send()` corta el test ante un 5xx. `sendRaw()` es solo para el setup.
+- Un caso nuevo debe demostrarse en los dos colores. Si es `control`, sabotéalo para verlo en rojo; si es `residual`, corrige el fallo en un contenedor desechable para verlo en verde.
 - Usa `security()` solo para la afirmación de seguridad del caso y `expect()` para las precondiciones. `verify` rechaza un rojo cuyo mensaje no empiece por el ID.
 - Un contenedor nuevo responde, pero no tiene tablas hasta llamar a `/createdb`. Solo lo llama `tests/lab.setup.ts`.
 - No borres usuarios que tengan libros: `GET /books/v1` pasa a dar 500 para todos.

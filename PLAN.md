@@ -10,8 +10,8 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 |---|---|
 | 0. Plan | Aprobado el 2026-12-29 |
 | 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
-| 2. Un caso completo (`AUTHZ-01`) | Hecha el 2026-12-29; pendiente de visto bueno |
-| 3. El resto de casos | Pendiente |
+| 2. Un caso completo (`AUTHZ-01`) | Cerrada el 2026-12-29 |
+| 3. El resto de casos | Hecha el 2026-12-29; pendiente de visto bueno |
 | 4. CI y seguridad del repo | Pendiente |
 | 5. Documentación y revisión | Pendiente |
 
@@ -29,7 +29,7 @@ Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta
 
 Sale de leer el código de VAmPI en el commit `9d79f9dc3cdab2ed27028d52586bf2368cff3aa6`. Todos los casos se confirmaron con peticiones reales en la fase 1: ver [docs/lab-verification.md](docs/lab-verification.md).
 
-La fuente de verdad es [roles-matrix.yaml](roles-matrix.yaml). Contiene solo los casos que ya tienen test, porque `verify` falla si falta alguno. Hoy es `AUTHZ-01`; el resto entra en la fase 3.
+La fuente de verdad es [roles-matrix.yaml](roles-matrix.yaml). `verify` falla si un caso no tiene test o si un test no está en la matriz.
 
 | ID | Clase | Caso | Da rojo solo si… | ASVS 5.0.0 | API 2023 |
 |---|---|---|---|---|---|
@@ -56,6 +56,15 @@ Notas:
 - Un ID no se reutiliza aunque el caso se descarte.
 
 Fuentes: [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) y [API Security Top 10 2023](https://github.com/OWASP/API-Security/tree/master/editions/2023/en).
+
+## Resultados de la fase 3
+
+- **`verify:fresh` terminó en 0 cinco veces seguidas**, cada una con contenedores nuevos. En cada ejecución se cumplieron los 26 resultados: 13 casos en 2 modos.
+- **Los controles pueden dar rojo.** Al sabotear cada uno (por ejemplo, borrar siendo admin en `AUTHZ-06`), los 5 fallaron por su propio ID.
+- **Los residuales pueden dar verde.** Al corregir los 3 fallos dentro de un contenedor desechable, sus tests pasaron sin cambiarlos.
+- **Las demostraciones (a) y (b) de la fase 2 se repitieron** con los 13 casos y `verify` terminó en error.
+
+El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no están automatizadas. **Límite:** `verify` comprueba que un rojo viene de la comprobación correcta, no que esa comprobación esté bien pensada.
 
 ## Fuera de la v0.1
 
@@ -84,6 +93,7 @@ playwright.config.ts
 src/                    matriz, destino permitido, cliente de VAmPI, patrón de caso, veredicto y sus pruebas (*.test.ts)
 tests/                  lab.setup.ts, authn.spec.ts, authz.spec.ts
 scripts/verify.ts       ejecuta ambos modos y compara con la matriz
+scripts/test-target.ts  ejecuta un modo y explica qué rojos son lo esperado
 docs/analysis-authz-01.md
 .github/                workflows y Dependabot
 ```
@@ -92,7 +102,7 @@ docs/analysis-authz-01.md
 
 | Riesgo | Tratamiento |
 |---|---|
-| Un error 500 tampoco contiene el secreto y daría un falso verde | El test confirma antes que el recurso existe y que la sesión del atacante es válida, y después exige una denegación explícita. Un test verde sin ninguna comprobación de seguridad también se rechaza |
+| Un error 500 tampoco contiene el secreto y daría un falso verde | El cliente corta el test con un error sin ID ante cualquier 5xx. El test confirma antes que el recurso existe y que la sesión del atacante es válida, y después exige una denegación explícita. Un test verde sin ninguna comprobación de seguridad también se rechaza |
 | El 404 de `AUTHZ-01` es igual para un libro inexistente | El dueño lee el libro antes, para probar que existe |
 | `AUTHZ-08` pasa sin probar nada si el email se rechaza por formato | El test exige que cambie el email del atacante. Los emails van en minúsculas, sin guiones y en `example.com` |
 | Cada operación valida el token por su cuenta, sin una capa común | `AUTHN-02` prueba varias operaciones, no una |
