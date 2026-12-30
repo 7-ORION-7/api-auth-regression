@@ -135,9 +135,9 @@ Este proyecto se hizo con Claude Code.
 - **Decidí yo:** el objetivo, el alcance, las tres clases de caso, la lista inicial de casos, las herramientas y las reglas, como que ninguna prueba se debilita para que salga verde. También aprobé la matriz final y el paso de cada fase a la siguiente.
 - **Hizo Claude Code:** contrastar las hipótesis con el código y con peticiones reales, escribir el código, los tests, los workflows y esta documentación, y ejecutar las comprobaciones.
 - **Propuso Claude Code y acepté:** contar `AUTHZ-04` como impacto de `AUTHZ-03`, y añadir un caso `AUTHZ-10` que después recomendó retirar, porque la documentación de VAmPI lo contradecía.
-- **Revisó otro agente de IA, que no había visto el desarrollo:** encontró 8 problemas. El más grave hacía que `verify` aceptara como detección un error interno del servidor. Están corregidos, salvo uno que depende de publicar el repositorio; la lista está en [PLAN.md](PLAN.md#resultados-de-la-fase-5).
+- **Revisó otro agente de IA, que no había visto el desarrollo:** encontró 8 problemas. El más grave hacía que `verify` aceptara como detección un error interno del servidor. Están corregidos, salvo uno que depende de publicar el repositorio; la lista está en [docs/decisions.md](docs/decisions.md#revisión-independiente).
 
-El plan, las decisiones y lo que se comprobó en cada fase están en [PLAN.md](PLAN.md).
+Las decisiones, los riesgos y cómo se comprobó todo están en [docs/decisions.md](docs/decisions.md).
 
 ## Licencia
 

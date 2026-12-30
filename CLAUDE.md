@@ -1,6 +1,6 @@
 # api-auth-regression
 
-Plan, decisiones y estado por fases: `PLAN.md`. Los casos se deciden en `roles-matrix.yaml`; no añadas, cambies ni quites ninguno sin aprobación.
+Decisiones, riesgos y límites: `docs/decisions.md`. Los casos se deciden en `roles-matrix.yaml`; no añadas, cambies ni quites ninguno sin aprobación.
 
 ## Comandos
 
