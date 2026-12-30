@@ -132,10 +132,12 @@ VAmPI es vulnerable a propósito: no lo publiques fuera de tu máquina. Más en 
 
 Este proyecto se hizo con Claude Code.
 
-- **Decidí yo:** el objetivo, el alcance, las tres clases de caso, la lista inicial de casos, las herramientas y las reglas, como que ninguna prueba se debilita para que salga verde. También aprobé la matriz final y el paso de cada fase a la siguiente.
+- **Decidí yo:** el objetivo y ampliar el alcance a autenticación y autorización. También aprobé la matriz final y di paso a cada fase.
+- **Propuso la IA y acepté:**
+  - Otra IA redactó las instrucciones iniciales (`PROMPT.md`, que no está en el repositorio). De ahí vienen las tres clases de caso, la lista inicial de casos, las herramientas y las reglas, como que ninguna prueba se debilita para que salga verde.
+  - Claude Code propuso contar `AUTHZ-04` como impacto de `AUTHZ-03`, y añadir un caso `AUTHZ-10` que después recomendó retirar, porque la documentación de VAmPI lo contradecía.
 - **Hizo Claude Code:** contrastar las hipótesis con el código y con peticiones reales, escribir el código, los tests, los workflows y esta documentación, y ejecutar las comprobaciones.
-- **Propuso Claude Code y acepté:** contar `AUTHZ-04` como impacto de `AUTHZ-03`, y añadir un caso `AUTHZ-10` que después recomendó retirar, porque la documentación de VAmPI lo contradecía.
-- **Revisó otro agente de IA, que no había visto el desarrollo:** encontró 8 problemas. El más grave hacía que `verify` aceptara como detección un error interno del servidor. Están corregidos, salvo uno que depende de publicar el repositorio; la lista está en [docs/decisions.md](docs/decisions.md#revisión-independiente).
+- **Revisó otro agente de IA, que no había visto el desarrollo:** encontró 8 problemas. El más grave hacía que `verify` aceptara como detección un error interno del servidor. Los 8 están resueltos; la lista está en [docs/decisions.md](docs/decisions.md#revisión-independiente).
 
 Las decisiones, los riesgos y cómo se comprobó todo están en [docs/decisions.md](docs/decisions.md).
 

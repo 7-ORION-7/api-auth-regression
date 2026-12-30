@@ -58,13 +58,13 @@ Fuentes: [ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0_release/5.0/en) 
 - **Los `control` pueden dar rojo.** Al sabotear cada uno (por ejemplo, borrar siendo admin en `AUTHZ-06`), los 5 fallaron por su propio ID.
 - **Los `residual` pueden dar verde.** Al corregir los 3 fallos dentro de un contenedor desechable, sus tests pasaron sin cambiarlos.
 - **Dos arquitecturas.** Las pruebas han pasado en arm64, en local, y en amd64, en GitHub (2026-12-30).
-- **CodeQL, sin alertas** (2026-12-30): 87 reglas para TypeScript y 17 para los workflows. Eso no demuestra que no haya fallos, y VAmPI queda fuera porque su código no está aquí. Necesita que el repositorio sea público: mientras es privado, no puede subir los resultados y sale en rojo.
+- **CodeQL, sin alertas** (2026-12-30): 87 reglas para TypeScript y 17 para los workflows. Eso no demuestra que no haya fallos, y VAmPI queda fuera porque su código no está aquí.
 
 El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no están automatizadas.
 
 ## Revisión independiente
 
-La hizo un subagente de IA que no había visto el desarrollo. Encontró 8 problemas. Los 7 corregidos se probaron con el mismo ataque sobre el código anterior y el nuevo.
+La hizo un subagente de IA que no había visto el desarrollo. Encontró 8 problemas. Los 7 primeros se corrigieron en el repositorio y se probaron con el mismo ataque sobre el código anterior y el nuevo. El octavo era un ajuste de GitHub.
 
 | # | Problema | Antes | Ahora |
 |---|---|---|---|
@@ -75,7 +75,7 @@ La hizo un subagente de IA que no había visto el desarrollo. Encontró 8 proble
 | 5 | La documentación decía que las pruebas de `verify` cubrían un setup fallido, y no era así | sin prueba | con prueba |
 | 6 | El setup enviaba `/createdb` a un servicio sin identificar | 3 peticiones | 1, la que lo identifica |
 | 7 | Con el reloj del equipo adelantado 5 s, `AUTHN-03` habría dado un verde falso | token rechazado por la fecha | token aceptado |
-| 8 | El canal de `SECURITY.md` no existe hasta activarlo en GitHub | sin anotar | pendiente al publicar |
+| 8 | El canal de `SECURITY.md` no existe hasta activarlo en GitHub | canal desactivado | canal activado |
 
 ## Límites y fuera de alcance
 
