@@ -12,7 +12,7 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
 | 2. Un caso completo (`AUTHZ-01`) | Cerrada el 2026-12-29 |
 | 3. El resto de casos | Cerrada el 2026-12-29 |
-| 4. CI y seguridad del repo | Cerrada en local el 2026-12-29; **sin ejecutar en GitHub** |
+| 4. CI y seguridad del repo | Cerrada en local el 2026-12-29; CI en verde en GitHub el 2026-12-30, **CodeQL pendiente** |
 | 5. Documentación y revisión | Hecha el 2026-12-29; pendiente de visto bueno |
 
 Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta recibir el visto bueno.
@@ -70,10 +70,16 @@ El sabotaje y la corrección fueron comprobaciones manuales de un solo uso; no e
 
 - **Los workflows pasan `actionlint`** y `dependabot.yml` cumple su esquema público.
 - **Los tres jobs de `ci.yml` se ensayaron en clones limpios**, con los comandos leídos del propio workflow. Terminaron en 0.
-- **La imagen de VAmPI también se construye para amd64**, la arquitectura de los runners. Las pruebas solo se han ejecutado en arm64.
+- **La imagen de VAmPI también se construye para amd64**, la arquitectura de los runners. Las pruebas han pasado en arm64, en local, y en amd64, en GitHub.
 - **`gitleaks` falla en abierto.** Si git no puede leer parte del historial, dice `no leaks found` y termina en 0. `npm run scan:secrets` rechaza esos análisis incompletos y los clones sin historial completo, y mira también lo que añade un commit de merge.
 
-Falta por comprobar en GitHub: la ejecución real de los workflows, CodeQL y Dependabot, que no se pueden ejecutar en local. Al publicar hay que activar además el aviso privado de vulnerabilidades, que es el canal que indica `SECURITY.md`.
+Primera ejecución en GitHub, el 2026-12-30, con el repositorio privado:
+
+- **Los tres jobs de `ci.yml` terminaron en verde.** El registro de `verify` muestra `VERIFIED` con los 26 resultados esperados, y el de `gitleaks`, los 18 commits revisados.
+- **Dependabot se ejecutó sin errores** y no propuso ningún cambio.
+- **CodeQL terminó en rojo.** Analiza el código, pero no puede subir los resultados: GitHub no ofrece el análisis de código en este repositorio mientras sea privado, y en uno privado la acción pide además el permiso `actions: read`. No se añade para taparlo.
+
+Falta por comprobar al publicar: que CodeQL suba sus resultados. También hay que activar el aviso privado de vulnerabilidades, que es el canal que indica `SECURITY.md`.
 
 **Límite:** Dependabot actualiza las acciones y los paquetes de npm. El commit de VAmPI y los digests de la imagen base, `gitleaks` y `actionlint` se actualizan a mano.
 

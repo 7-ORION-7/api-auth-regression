@@ -119,7 +119,7 @@ Un contenedor caído también da rojo. Por eso `verify` solo acepta un fallo com
 - **`AUTHN-01` compara respuestas, no tiempos.**
 - **La lista de usuarios de VAmPI es pública** (`GET /users/v1`). Su documentación la presenta como función prevista, así que no es un caso, pero resta valor práctico a corregir `AUTHN-01`.
 - **Fuera de alcance:** la inyección SQL y el ReDoS, que VAmPI también incluye, no son fallos de autenticación ni de autorización.
-- **Probado solo en macOS con Apple Silicon.** El CI está escrito y ensayado en local, pero todavía no se ha ejecutado en GitHub.
+- **Probado en dos entornos:** macOS con Apple Silicon y el CI de GitHub, con Ubuntu en amd64. En otros sistemas no se ha comprobado.
 - **Algunas dependencias de Python de VAmPI no tienen versión fija**, aunque el código y la imagen base sí lo están.
 
 ## Uso ético
