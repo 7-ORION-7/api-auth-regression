@@ -12,7 +12,7 @@ La idea central: la misma prueba falla contra la versión vulnerable y pasa cont
 | 1. Laboratorio y comprobación | Cerrada el 2026-12-29; matriz aprobada con 13 casos |
 | 2. Un caso completo (`AUTHZ-01`) | Cerrada el 2026-12-29 |
 | 3. El resto de casos | Cerrada el 2026-12-29 |
-| 4. CI y seguridad del repo | Cerrada en local el 2026-12-29; CI en verde en GitHub el 2026-12-30, **CodeQL pendiente** |
+| 4. CI y seguridad del repo | Cerrada en local el 2026-12-29; CI y CodeQL en verde en GitHub el 2026-12-30 |
 | 5. Documentación y revisión | Hecha el 2026-12-29; pendiente de visto bueno |
 
 Cada fase termina con sus comandos y su salida real, un commit y una pausa hasta recibir el visto bueno.
@@ -77,9 +77,10 @@ Primera ejecución en GitHub, el 2026-12-30, con el repositorio privado:
 
 - **Los tres jobs de `ci.yml` terminaron en verde.** El registro de `verify` muestra `VERIFIED` con los 26 resultados esperados, y el de `gitleaks`, los 18 commits revisados.
 - **Dependabot se ejecutó sin errores** y no propuso ningún cambio.
-- **CodeQL terminó en rojo.** Analiza el código, pero no puede subir los resultados: GitHub no ofrece el análisis de código en este repositorio mientras sea privado, y en uno privado la acción pide además el permiso `actions: read`. No se añade para taparlo.
+- **CodeQL terminó en rojo con el repositorio privado.** Analiza el código, pero no puede subir los resultados: GitHub no ofrece el análisis de código en este repositorio mientras sea privado, y en uno privado la acción pide además el permiso `actions: read`. No se añade para taparlo.
+- **CodeQL terminó en verde con el repositorio público**, que se abrió menos de dos minutos para comprobarlo. Aplicó 87 reglas a TypeScript y 17 a los workflows, sin ninguna alerta. Eso no demuestra que no haya fallos, y VAmPI queda fuera porque su código no está en este repositorio.
 
-Falta por comprobar al publicar: que CodeQL suba sus resultados. También hay que activar el aviso privado de vulnerabilidades, que es el canal que indica `SECURITY.md`.
+Mientras el repositorio sea privado, CodeQL seguirá saliendo en rojo. Al publicarlo hay que activar el aviso privado de vulnerabilidades, que es el canal que indica `SECURITY.md`.
 
 **Límite:** Dependabot actualiza las acciones y los paquetes de npm. El commit de VAmPI y los digests de la imagen base, `gitleaks` y `actionlint` se actualizan a mano.
 
